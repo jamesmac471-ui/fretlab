@@ -264,6 +264,8 @@ input[type=search], input[type=text], input[type=url] { width: 100%; }
 .notation .miss .head.open { fill: none; stroke: var(--bad); }
 .notation .tap-hit { stroke: var(--accent); stroke-width: 2.5; }
 .notation .tap-extra { stroke: var(--bad); stroke-width: 2.5; }
+.staves { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 12px; }
+.notation .tap-live { stroke: var(--cream); stroke-width: 2.5; }
 .notation .beat-tick { stroke: var(--line); stroke-width: 1; }
 
 .tap-pad {

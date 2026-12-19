@@ -203,11 +203,12 @@ function groupByBeatGroup(events) {
   return map;
 }
 
-/** Draw tap marks under the staff after a round. taps: [{ beat, hit }] */
+/** Draw tap marks under the staff. taps: [{ beat, hit }], or [{ beat, live: true }] for an unscored mark while tapping. */
 export function drawTaps(svgEl, taps) {
   for (const t of taps) {
     if (t.beat < -0.5 || t.beat > 4.5) continue;
     const x = xAt(t.beat);
-    svgEl.append(svg('line', { class: t.hit ? 'tap-hit' : 'tap-extra', x1: x, y1: LINE_Y + 32, x2: x, y2: LINE_Y + 44 }));
+    const cls = t.live ? 'tap-live' : t.hit ? 'tap-hit' : 'tap-extra';
+    svgEl.append(svg('line', { class: cls, x1: x, y1: LINE_Y + 32, x2: x, y2: LINE_Y + 44 }));
   }
 }

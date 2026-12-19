@@ -15,7 +15,7 @@ function defaults() {
       noteNaming: 'sharps',                      // 'sharps' | 'flats' | 'both'
       fretQuiz: { mode: 'name', strings: [4, 5], from: 0, to: 5 },
       scaleQuiz: { mode: 'tap', scale: 'minorPent', key: 'A', box: 'any' },
-      rhythm: { level: 1, bpm: 80 },
+      rhythm: { level: 1, bpm: 80, bars: 1, showTaps: false },
       jam: { key: 'A', bpm: 90 },
       ear: { set: 'chord', key: 'A' },
       metronome: { bpm: 80, beatsPerBar: 4 },

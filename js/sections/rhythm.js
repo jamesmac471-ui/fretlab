@@ -1,32 +1,38 @@
-// Rhythm sight-reading: read one bar, hear it (optional), count in, tap each note onset.
+// Rhythm sight-reading: read 1, 2 or 4 bars, hear them (optional), count in, tap each note onset.
 
 import { h, segmented, clamp } from '../ui.js';
 import { getCtx, createBus, click, wood, atAudioTime } from '../audio.js';
 import { generateBar, renderBar, onsets, drawTaps, LEVEL_NAMES } from '../notation.js';
-import { getState, update, markPracticed } from '../store.js';
+import { getState, update, markPracticed, todayStr } from '../store.js';
 
 const LEVEL_UP_SCORE = 90;
 const CALIBRATION_BPM = 90;
 const CALIBRATION_CLICKS = 8;
+const BEATS_PER_BAR = 4;
 
 let pageRoot = null;
 let ui = null;
-let bar = null;
+let bars = [];            // the current rhythm: [{ events, svg, noteEls }]
 let bus = null;
 let timers = [];
 let phase = 'idle';       // idle | listening | tapping | calibrating
 let taps = [];            // audio-clock times of taps
-let barStart = 0;
+let rhythmStart = 0;      // audio-clock time of beat 1 of bar 1
+let heardThisRhythm = false; // did you press Hear it before tapping? (saved with each attempt)
 
 const settings = () => getState().settings.rhythm;
 const rhythmData = () => getState().rhythm;
 const beatSec = () => 60 / settings().bpm;
+const totalBeats = () => bars.length * BEATS_PER_BAR;
+
+/** Onsets of every note across all bars, in beats from the start of bar 1. */
+const allOnsets = () => bars.flatMap((bar, i) => onsets(bar).map((b) => b + i * BEATS_PER_BAR));
 
 /** Hit window grows at slow tempos: 15% of a beat, kept between 50 and 140 ms. */
 export const hitWindow = (bpm) => clamp((60 / bpm) * 0.15, 0.05, 0.14);
 
 /**
- * Match taps to note onsets (both in seconds from the bar start).
+ * Match taps to note onsets (both in seconds from the start).
  * Each onset takes the closest unused tap inside the window.
  */
 export function scoreTaps(onsetTimes, tapTimes, windowSec) {
@@ -57,9 +63,10 @@ export function scoreTaps(onsetTimes, tapTimes, windowSec) {
 export function render(root) {
   pageRoot = root;
   ui = {
-    notation: h('div', { class: 'card' }),
+    notation: h('div', { class: 'card staves' }),
     status: h('div', { class: 'prompt', style: { textAlign: 'center' } }, 'Tap Start, then tap each note after the count-in'),
     pad: h('button', { class: 'tap-pad', onpointerdown: (e) => { e.preventDefault(); tap(); } }, 'TAP (or spacebar)'),
+    startBtn: h('button', { class: 'btn primary', onclick: () => (phase === 'idle' ? startTapping() : stopRound()) }, 'Start'),
     result: h('div'),
     stats: h('div', { class: 'card' }),
     tempoLabel: h('span', { class: 'muted' }),
@@ -74,12 +81,19 @@ export function render(root) {
     h('h1', {}, 'Rhythm'),
     segmented([1, 2, 3, 4].map((l) => [l, `Level ${l}`]), settings().level, setLevel),
     h('p', { class: 'muted small', id: 'level-desc' }, LEVEL_NAMES[settings().level]),
+    segmented([[1, '1 bar'], [2, '2 bars'], [4, '4 bars']], settings().bars, setBars),
     h('div', { class: 'row' }, h('span', { class: 'muted small' }, 'Tempo'), tempo, ui.tempoLabel),
+    h('label', { class: 'row muted small' },
+      h('input', {
+        type: 'checkbox', checked: settings().showTaps,
+        onchange: (e) => update((st) => { st.settings.rhythm.showTaps = e.target.checked; }),
+      }),
+      'Show my taps on the staff as I play'),
     ui.notation,
     h('div', { class: 'row' },
       h('button', { class: 'btn', onclick: hearIt }, '▶ Hear it'),
-      h('button', { class: 'btn primary', onclick: startTapping }, 'Start'),
-      h('button', { class: 'btn', onclick: newBar }, 'New rhythm')),
+      ui.startBtn,
+      h('button', { class: 'btn', onclick: newRhythm }, 'New rhythm')),
     ui.status,
     ui.pad,
     ui.result,
@@ -87,7 +101,7 @@ export function render(root) {
 
   document.addEventListener('keydown', onKey);
   showTempo();
-  newBar();
+  newRhythm();
 }
 
 export function cleanup() {
@@ -98,7 +112,7 @@ export function cleanup() {
 
 function onKey(e) {
   if (e.code !== 'Space' || e.repeat) return;
-  if (e.target.closest('input, textarea, select')) return;
+  if (e.target.closest?.('input, textarea, select')) return;
   e.preventDefault();
   tap();
 }
@@ -107,25 +121,46 @@ function showTempo() {
   ui.tempoLabel.textContent = `${settings().bpm} BPM`;
 }
 
+// The Start button doubles as Stop while anything is playing.
+function setPhase(next) {
+  phase = next;
+  if (ui) ui.startBtn.textContent = phase === 'idle' ? 'Start' : '■ Stop';
+}
+
 function setLevel(level) {
   update((st) => { st.settings.rhythm.level = level; });
   document.getElementById('level-desc').textContent = LEVEL_NAMES[level];
-  newBar();
+  newRhythm();
 }
 
-function newBar() {
+function setBars(count) {
+  update((st) => { st.settings.rhythm.bars = count; });
+  newRhythm();
+}
+
+function newRhythm() {
   stopAudio();
-  bar = generateBar(settings().level);
+  bars = Array.from({ length: settings().bars }, () => generateBar(settings().level));
+  heardThisRhythm = false;
   drawNotation();
   ui.result.replaceChildren();
+  ui.status.textContent = 'Tap Start, then tap each note after the count-in';
   renderStats();
 }
 
 function drawNotation() {
-  const drawn = renderBar(bar);
-  bar.noteEls = drawn.noteEls;
-  bar.svg = drawn.el;
-  ui.notation.replaceChildren(drawn.el);
+  ui.notation.replaceChildren(...bars.map((bar) => {
+    const drawn = renderBar(bar);
+    bar.noteEls = drawn.noteEls;
+    bar.svg = drawn.el;
+    return drawn.el;
+  }));
+}
+
+// Draw one tap mark on whichever bar it falls in (a tap just before a barline counts for the next bar).
+function markTap(beat, props) {
+  const i = clamp(Math.floor((beat + 0.25) / BEATS_PER_BAR), 0, bars.length - 1);
+  drawTaps(bars[i].svg, [{ ...props, beat: beat - i * BEATS_PER_BAR }]);
 }
 
 function stopAudio() {
@@ -133,26 +168,41 @@ function stopAudio() {
   timers = [];
   bus?.stop();
   bus = null;
-  phase = 'idle';
+  setPhase('idle');
   ui?.pad.classList.remove('armed');
 }
 
-// Count-in of 4 clicks starting at t0; returns the time the bar starts.
+function stopRound() {
+  stopAudio();
+  drawNotation();                      // drop half-drawn tap marks
+  ui.status.textContent = 'Stopped. Tap Start to try again';
+}
+
+// Count-in of 4 clicks starting at t0; returns the time bar 1 starts.
 function scheduleCountIn(t0) {
   for (let i = 0; i < 4; i++) click(bus.node, t0 + i * beatSec(), i === 0);
   for (let i = 0; i < 4; i++) timers.push(atAudioTime(t0 + i * beatSec(), () => { ui.status.textContent = `${i + 1}…`; }));
   return t0 + 4 * beatSec();
 }
 
+// A click on every beat while the rhythm plays, accented on each bar's beat 1.
+function scheduleClicks(start) {
+  for (let i = 0; i < totalBeats(); i++) click(bus.node, start + i * beatSec(), i % BEATS_PER_BAR === 0);
+}
+
 function hearIt() {
   stopAudio();
   bus = createBus();
-  phase = 'listening';
+  setPhase('listening');
+  heardThisRhythm = true;
   const start = scheduleCountIn(getCtx().currentTime + 0.15);
-  for (let i = 0; i < 4; i++) click(bus.node, start + i * beatSec(), i === 0);
-  for (const beat of onsets(bar)) wood(bus.node, start + beat * beatSec());
+  scheduleClicks(start);
+  for (const beat of allOnsets()) wood(bus.node, start + beat * beatSec());
   timers.push(atAudioTime(start, () => { ui.status.textContent = 'Listen…'; }));
-  timers.push(atAudioTime(start + 4 * beatSec(), () => { ui.status.textContent = 'Your turn: tap Start'; phase = 'idle'; }));
+  timers.push(atAudioTime(start + totalBeats() * beatSec(), () => {
+    ui.status.textContent = 'Your turn: tap Start';
+    setPhase('idle');
+  }));
 }
 
 function startTapping() {
@@ -161,33 +211,42 @@ function startTapping() {
   ui.result.replaceChildren();
   bus = createBus();
   taps = [];
-  barStart = scheduleCountIn(getCtx().currentTime + 0.15);
-  for (let i = 0; i < 4; i++) click(bus.node, barStart + i * beatSec(), i === 0);
-  phase = 'tapping';
+  rhythmStart = scheduleCountIn(getCtx().currentTime + 0.15);
+  scheduleClicks(rhythmStart);
+  setPhase('tapping');
   ui.pad.classList.add('armed');
-  timers.push(atAudioTime(barStart, () => { ui.status.textContent = 'Tap!'; }));
-  timers.push(atAudioTime(barStart + 4 * beatSec() + hitWindow(settings().bpm), finishTapping));
+  timers.push(atAudioTime(rhythmStart, () => { ui.status.textContent = 'Tap!'; }));
+  timers.push(atAudioTime(rhythmStart + totalBeats() * beatSec() + hitWindow(settings().bpm), finishTapping));
 }
 
 function tap() {
   if (phase !== 'tapping' && phase !== 'calibrating') return;
-  taps.push(getCtx().currentTime);
+  const now = getCtx().currentTime;
+  taps.push(now);
+  if (phase === 'tapping' && settings().showTaps) {
+    markTap((now - rhythmStart - rhythmData().calibrationMs / 1000) / beatSec(), { live: true });
+  }
   ui.pad.classList.add('flash');
   setTimeout(() => ui?.pad.classList.remove('flash'), 80);
 }
 
 function finishTapping() {
-  phase = 'idle';
+  setPhase('idle');
   ui.pad.classList.remove('armed');
   const calibration = rhythmData().calibrationMs / 1000;
-  const tapTimes = taps.map((t) => t - barStart - calibration);
-  const onsetTimes = onsets(bar).map((b) => b * beatSec());
+  const tapTimes = taps.map((t) => t - rhythmStart - calibration);
+  const onsetTimes = allOnsets().map((b) => b * beatSec());
   const result = scoreTaps(onsetTimes, tapTimes, hitWindow(settings().bpm));
 
-  // Colour the notes and draw the taps.
-  const noteEvents = bar.events.filter((e) => !e.rest);
-  noteEvents.forEach((ev, i) => bar.noteEls[ev.index].classList.add(result.results[i].hit ? 'hit' : 'miss'));
-  drawTaps(bar.svg, tapTimes.map((t) => ({ beat: t / beatSec(), hit: !result.extraTimes.includes(t) })));
+  // Colour the notes (results are in the same order as allOnsets) and redraw the taps scored.
+  let k = 0;
+  for (const bar of bars) {
+    bar.svg.querySelectorAll('.tap-live').forEach((el) => el.remove());
+    for (const ev of bar.events.filter((e) => !e.rest)) {
+      bar.noteEls[ev.index].classList.add(result.results[k++].hit ? 'hit' : 'miss');
+    }
+  }
+  for (const t of tapTimes) markTap(t / beatSec(), { hit: !result.extraTimes.includes(t) });
 
   saveResult(result.score);
   showResult(result);
@@ -226,21 +285,36 @@ function levelUp(level) {
   render(root);
 }
 
+// Per level: overall best/attempts, plus a split of attempts where you used Hear it first
+// (heard) versus reading it cold (sightAttempts / sightBest). log keeps the last 50 attempts.
 function saveResult(score) {
   update((st) => {
     const entry = (st.rhythm.levels[st.settings.rhythm.level] ||= { best: 0, attempts: 0, recent: [] });
     entry.attempts++;
     entry.best = Math.max(entry.best, score);
     entry.recent = [...entry.recent, score].slice(-10);
+    if (heardThisRhythm) {
+      entry.heard = (entry.heard || 0) + 1;
+    } else {
+      entry.sightAttempts = (entry.sightAttempts || 0) + 1;
+      entry.sightBest = Math.max(entry.sightBest || 0, score);
+    }
+    entry.log = [...(entry.log || []),
+      { date: todayStr(), score, heard: heardThisRhythm, bars: bars.length, bpm: settings().bpm }].slice(-50);
   });
 }
 
 function renderStats() {
   const level = settings().level;
   const entry = rhythmData().levels[level];
+  const summary = entry
+    ? `Level ${level}: best ${entry.best}% · ${entry.attempts} attempts` +
+      (entry.sightAttempts ? ` · sight-read best ${entry.sightBest}%` : '') +
+      (entry.heard ? ` · used Hear it ${entry.heard}×` : '')
+    : `Level ${level}: no attempts yet`;
   ui.stats.replaceChildren(
     h('div', { class: 'row spread' },
-      h('span', {}, entry ? `Level ${level}: best ${entry.best}% · ${entry.attempts} attempts` : `Level ${level}: no attempts yet`),
+      h('span', {}, summary),
       h('button', { class: 'btn', onclick: calibrate }, 'Calibrate')),
     h('p', { class: 'muted small' },
       `Timing offset: ${rhythmData().calibrationMs} ms. Calibrate once per device/headphones (Bluetooth adds delay).`));
@@ -252,7 +326,7 @@ function calibrate() {
   stopAudio();
   bus = createBus();
   taps = [];
-  phase = 'calibrating';
+  setPhase('calibrating');
   ui.pad.classList.add('armed');
   const beat = 60 / CALIBRATION_BPM;
   const t0 = getCtx().currentTime + 0.4;
@@ -263,7 +337,7 @@ function calibrate() {
 }
 
 function finishCalibration(clicks, beat) {
-  phase = 'idle';
+  setPhase('idle');
   ui.pad.classList.remove('armed');
   const offsets = [];
   for (const t of taps) {
