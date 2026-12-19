@@ -19,6 +19,29 @@ const QUIZZES = [
   { cat: 'theory', label: 'Theory', route: 'theory', keys: theory.allKeys, noun: 'questions' },
 ];
 
+// The app-style grid at the top of Home. `cat` adds a badge with how many items are due for review.
+const TILES = [
+  { route: 'licks', label: 'Licks & Jam', icon: '🎸' },
+  { route: 'fretboard', label: 'Fretboard', icon: '🎯', cat: 'fretboard' },
+  { route: 'scales', label: 'Scales', icon: '🪜', cat: 'scales' },
+  { route: 'ear', label: 'Ear', icon: '👂', cat: 'ear' },
+  { route: 'rhythm', label: 'Rhythm', icon: '🥁' },
+  { route: 'keys', label: 'Keys', icon: '🔑', cat: 'keys' },
+  { route: 'theory', label: 'Theory', icon: '📖', cat: 'theory' },
+  { route: 'songs', label: 'Songs', icon: '🎵' },
+];
+
+function tileGrid() {
+  return h('nav', { class: 'tiles' }, TILES.map((t) => {
+    const quiz = t.cat && QUIZZES.find((q) => q.cat === t.cat);
+    const due = quiz ? weakCount(quiz.cat, quiz.keys()) : 0;
+    return h('a', { class: 'tile', href: `#/${t.route}` },
+      due ? h('span', { class: 'badge', title: `${due} to review` }, due) : null,
+      h('span', { class: 'icon', 'aria-hidden': 'true' }, t.icon),
+      h('span', { class: 'name' }, t.label));
+  }));
+}
+
 const isClean = (id) => ['clean', 'jam'].includes(getState().licks[id]?.status);
 
 /** 3-4 short blocks: the weakest quiz areas, the next lick, and rhythm. */
@@ -65,6 +88,8 @@ export function render(root) {
       h('b', {}, days),
       h('span', {}, `day${days === 1 ? '' : 's'} streak`),
       h('span', { class: 'muted small' }, practicedToday ? ' · practiced today ✓' : ' · answer anything to count today')),
+
+    tileGrid(),
 
     h('h2', {}, "Today's session"),
     h('div', { class: 'card' }, buildSession().map((item) =>

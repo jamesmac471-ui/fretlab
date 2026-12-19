@@ -1,5 +1,6 @@
-// Entry point: navigation bar and hash router (#/songs, #/licks?lick=u2-root-bend …).
+// Entry point: top bar and hash router (#/songs, #/licks?lick=u2-root-bend …).
 // Each section module exports render(root, params) and, if it plays audio, cleanup().
+// Home shows every section as a tile; the top bar only holds a Home button and the metronome.
 
 import { h } from './ui.js';
 import { unlockAudio } from './audio.js';
@@ -39,11 +40,11 @@ function route() {
   main.replaceChildren();
   window.scrollTo(0, 0);
   next.module.render(main, new URLSearchParams(query));
-  for (const link of nav.children) link.classList.toggle('active', link.dataset.id === next.id);
-  nav.querySelector('.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  nav.replaceChildren(next.id === 'home'
+    ? h('span', { class: 'brand' }, 'Fretlab')
+    : h('a', { class: 'home-link', href: '#/home' }, '‹ Home'));
 }
 
-nav.append(...ROUTES.map((r) => h('a', { href: `#/${r.id}`, 'data-id': r.id }, r.label)));
 mountMetronome(document.getElementById('metronome'), document.getElementById('metronome-panel'));
 window.addEventListener('hashchange', route);
 route();
