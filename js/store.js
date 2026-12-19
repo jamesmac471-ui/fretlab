@@ -45,10 +45,12 @@ function load() {
 }
 
 let data = load();
+const listeners = new Set();
 
 function persist() {
   data.updatedAt = Date.now();
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  for (const fn of listeners) fn();
 }
 
 export const getState = () => data;
@@ -57,6 +59,18 @@ export const getState = () => data;
 export function update(fn) {
   fn(data);
   persist();
+}
+
+/** Call fn after every saved change (used by cloud sync). Returns an unsubscribe function. */
+export function onChange(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+/** Replace everything with a copy from the cloud, keeping its timestamp (so it doesn't look like a new local change). */
+export function replaceFromCloud(cloudData) {
+  data = merge(defaults(), cloudData);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
 /** Local date as YYYY-MM-DD. */

@@ -1,7 +1,8 @@
 // Home / Today: streak, a suggested short session built from weak spots, progress, settings and backup.
 
-import { h, progressBar, select, toast } from '../ui.js';
+import { h, progressBar, select, setChildren, toast } from '../ui.js';
 import { getState, update, streak, exportData, importData, todayStr } from '../store.js';
+import * as sync from '../sync.js';
 import { summarize, weakCount } from '../srs.js';
 import { LICKS, UNITS } from '../data/licks.js';
 import * as fretboard from './fretboard-quiz.js';
@@ -80,7 +81,57 @@ export function render(root) {
           return h('div', {}, `Licks Unit ${unit} (${name}): ${licks.filter((l) => isClean(l.id)).length} of ${licks.length} clean`);
         }))),
 
+    sync.isConfigured() ? syncCard() : null,
     settingsCard());
+}
+
+let unsubscribeSync = null;
+export function cleanup() { unsubscribeSync?.(); unsubscribeSync = null; }
+
+/** Sign in / out of cloud sync and show when it last synced. */
+function syncCard() {
+  const card = h('div', { class: 'card' });
+  const ago = (t) => {
+    if (!t) return 'not yet';
+    const mins = Math.round((Date.now() - t) / 60000);
+    return mins < 1 ? 'just now' : mins < 60 ? `${mins} min ago` : new Date(t).toLocaleString();
+  };
+
+  const draw = (s) => {
+    if (s.state === 'signed-in') {
+      setChildren(card,
+        h('strong', {}, 'Sync: on'),
+        h('p', { class: 'muted small' }, `Signed in as ${s.email}. Last synced ${ago(s.lastSynced)}.`),
+        s.error ? h('p', { class: 'bad small' }, s.error) : null,
+        h('div', { class: 'row' },
+          h('button', { class: 'btn', onclick: () => sync.syncNow() }, 'Sync now'),
+          h('button', { class: 'btn', onclick: () => sync.signOut() }, 'Sign out')));
+      return;
+    }
+    const email = h('input', { type: 'email', placeholder: 'Email', autocomplete: 'email' });
+    const password = h('input', { type: 'password', placeholder: 'Password (6+ characters)', autocomplete: 'current-password' });
+    const message = h('p', { class: 'muted small' }, 'Sign in to keep your progress the same on your phone and computer.');
+    const attempt = (fn) => async () => {
+      try {
+        const result = await fn(email.value.trim(), password.value);
+        if (typeof result === 'string') message.textContent = result;
+      } catch (err) {
+        message.textContent = err.message;
+      }
+    };
+    setChildren(card,
+      h('strong', {}, 'Sync'),
+      message,
+      h('div', { class: 'stack' }, email, password),
+      h('div', { class: 'row', style: { marginTop: '8px' } },
+        h('button', { class: 'btn primary', onclick: attempt(sync.signIn) }, 'Sign in'),
+        h('button', { class: 'btn', onclick: attempt(sync.signUp) }, 'Create account')));
+  };
+
+  draw(sync.getStatus());
+  cleanup();
+  unsubscribeSync = sync.onStatus(draw);
+  return card;
 }
 
 function settingsCard() {
@@ -114,7 +165,7 @@ function settingsCard() {
         select([['sharps', 'Sharps (C♯)'], ['flats', 'Flats (D♭)'], ['both', 'Both (C♯/D♭)']],
           getState().settings.noteNaming, (v) => update((st) => { st.settings.noteNaming = v; }))),
       h('p', { class: 'muted small' },
-        'Progress is saved on this device. To move it to another device, download a backup here and restore it there.'),
+        'Progress is saved on this device (and in the cloud if Sync is on). A backup file is a manual copy you can restore anywhere.'),
       h('div', { class: 'row' },
         h('button', { class: 'btn', onclick: download }, 'Download backup'),
         h('button', { class: 'btn', onclick: () => fileInput.click() }, 'Restore backup'),

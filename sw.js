@@ -1,13 +1,13 @@
 // Service worker: makes the app work offline.
 // Network first (so updates show up straight away), falling back to the cached copy when offline.
 
-const CACHE = 'guitar-practice-v2';
+const CACHE = 'guitar-practice-v3';
 
 const APP_FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
-  'js/app.js', 'js/audio.js', 'js/circle.js', 'js/fretboard.js', 'js/metronome.js', 'js/music.js', 'js/notation.js',
-  'js/srs.js', 'js/steps-quiz.js', 'js/store.js', 'js/ui.js', 'js/why.js',
+  'js/app.js', 'js/audio.js', 'js/circle.js', 'js/config.js', 'js/fretboard.js', 'js/metronome.js', 'js/music.js', 'js/notation.js',
+  'js/srs.js', 'js/steps-quiz.js', 'js/store.js', 'js/sync.js', 'js/ui.js', 'js/why.js',
   'js/data/explain.js', 'js/data/licks.js', 'js/data/song-suggestions.js', 'js/data/theory.js',
   'js/sections/ear.js', 'js/sections/fretboard-quiz.js', 'js/sections/home.js', 'js/sections/keys.js', 'js/sections/licks.js',
   'js/sections/rhythm.js', 'js/sections/scales.js', 'js/sections/songs.js', 'js/sections/theory.js',

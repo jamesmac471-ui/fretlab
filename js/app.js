@@ -4,6 +4,7 @@
 import { h } from './ui.js';
 import { unlockAudio } from './audio.js';
 import { mountMetronome } from './metronome.js';
+import { initSync } from './sync.js';
 import * as home from './sections/home.js';
 import * as songs from './sections/songs.js';
 import * as rhythm from './sections/rhythm.js';
@@ -51,5 +52,7 @@ route();
 for (const type of ['touchend', 'click', 'keydown']) {
   document.addEventListener(type, unlockAudio, { passive: true });
 }
+
+initSync();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

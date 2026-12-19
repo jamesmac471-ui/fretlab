@@ -44,6 +44,9 @@ Then open http://127.0.0.1:8765. (It needs a server; opening index.html directly
 - **Lick:** append to `js/data/licks.js` using `n(string, fret, beats, { bend, h, vib, release })`.
 - **New file?** Add it to the `APP_FILES` list in `sw.js` so it works offline.
 
-## Not done yet
+## Cloud sync (Supabase)
 
-- Cross-device sync (Supabase/Firebase). For now: Today → Settings & backup → download on one device, restore on the other.
+- `js/config.js` holds the project URL and the publishable key (safe to be public).
+- `js/sync.js` keeps the whole app state in one row per user; the newest copy wins.
+- `supabase/schema.sql` creates the table and the "only your own row" rules. Run it once in the SQL Editor.
+- Sign in from the Sync card on Today. Without signing in, everything still works on that device only.
