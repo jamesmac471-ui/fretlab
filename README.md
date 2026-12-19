@@ -39,6 +39,7 @@ Then open http://127.0.0.1:8765. (It needs a server; opening index.html directly
 
 ## Adding content
 
+- **Dictionary word:** append to `js/data/glossary.js`. It shows on the Dictionary page and is auto-underlined (tap to define) wherever it appears in explanations, prompts and feedback (`js/terms.js`).
 - **"Why?" card:** add an entry to `js/data/explain.js`, then use `whyButton('your-id')` anywhere.
 - **Theory question:** append to `js/data/theory.js`. The first choice is the correct one; the app shuffles.
 - **Lick:** append to `js/data/licks.js` using `n(string, fret, beats, { bend, h, vib, release })`.

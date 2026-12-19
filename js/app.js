@@ -15,6 +15,8 @@ import * as ear from './sections/ear.js';
 import * as theory from './sections/theory.js';
 import * as keys from './sections/keys.js';
 import * as licks from './sections/licks.js';
+import * as glossary from './sections/glossary.js';
+import { initTerms } from './terms.js';
 
 const ROUTES = [
   { id: 'home', label: 'Today', module: home },
@@ -26,6 +28,7 @@ const ROUTES = [
   { id: 'keys', label: 'Keys', module: keys },
   { id: 'theory', label: 'Theory', module: theory },
   { id: 'songs', label: 'Songs', module: songs },
+  { id: 'glossary', label: 'Dictionary', module: glossary },
 ];
 
 const main = document.getElementById('main');
@@ -40,12 +43,15 @@ function route() {
   main.replaceChildren();
   window.scrollTo(0, 0);
   next.module.render(main, new URLSearchParams(query));
-  nav.replaceChildren(next.id === 'home'
-    ? h('span', { class: 'brand' }, 'Fretlab')
-    : h('a', { class: 'home-link', href: '#/home' }, '‹ Home'));
+  nav.replaceChildren(
+    next.id === 'home'
+      ? h('span', { class: 'brand' }, 'Fretlab')
+      : h('a', { class: 'home-link', href: '#/home' }, '‹ Home'),
+    h('a', { class: 'dict-link', href: '#/glossary', 'aria-label': 'Dictionary' }, '📚'));
 }
 
 mountMetronome(document.getElementById('metronome'), document.getElementById('metronome-panel'));
+initTerms();
 window.addEventListener('hashchange', route);
 route();
 

@@ -29,6 +29,7 @@ const TILES = [
   { route: 'keys', label: 'Keys', icon: '🔑', cat: 'keys' },
   { route: 'theory', label: 'Theory', icon: '📖', cat: 'theory' },
   { route: 'songs', label: 'Songs', icon: '🎵' },
+  { route: 'glossary', label: 'Dictionary', icon: '📚' },
 ];
 
 function tileGrid() {

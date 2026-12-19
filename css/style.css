@@ -54,10 +54,26 @@ summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: c
   display: flex; align-items: center; min-height: var(--tap); padding: 0 14px 0 8px; border-radius: 999px;
   color: var(--text); text-decoration: none; font-weight: 700;
 }
+#nav .dict-link {
+  margin-left: auto; display: flex; align-items: center; justify-content: center;
+  min-width: var(--tap); min-height: var(--tap); border-radius: 999px; text-decoration: none; font-size: 1.2rem;
+}
+
+/* ---------- Dictionary ---------- */
+
+/* A tappable term inside text: looks like the text, with a dotted underline. */
+.term {
+  display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer;
+  text-decoration: underline dotted var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px;
+}
+.term:active { color: var(--accent); }
+.term-body { line-height: 1.5; }
+.glossary-entry { margin: 8px 0; }
+.glossary-entry summary { align-items: flex-start; padding: 2px 0; }
 
 /* ---------- Home tiles ---------- */
 
-.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; max-width: 520px; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; max-width: 420px; }
 .tile {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
   aspect-ratio: 1; padding: 8px; border-radius: 18px; text-align: center;
