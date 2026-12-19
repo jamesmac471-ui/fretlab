@@ -1,5 +1,5 @@
-// Rhythm notation: generate one bar of 4/4 from a pattern pool, and draw it as SVG
-// on a single-line staff (noteheads, stems, beams per beat, dots, rests, triplets).
+// Rhythm notation: generate one bar of 4/4 from a pattern pool, and draw it as SVG,
+// either on a one-line rhythm staff or as tab with rhythm stems underneath.
 
 import { svg } from './ui.js';
 
@@ -92,61 +92,84 @@ export function generateBar(level) {
 export const onsets = (bar) => bar.events.filter((e) => !e.rest).map((e) => e.start);
 
 // ---------- Drawing ----------
+// Two styles of the same bar:
+//   staff  one-line rhythm staff: note heads with stems up, beams on top.
+//   tab    like Guitar Pro / Ultimate Guitar tab: an x on the string, stems hanging down,
+//          beams at the bottom; half notes get a short stem and whole notes none.
 
 const WIDTH = 360;
 const HEIGHT = 120;
-const LINE_Y = 64;
 const LEFT = 48;
 const BAR_WIDTH = 286;
-const STEM_X = 5.8;
-const BEAM_Y = LINE_Y - 34;
+
+// Vertical positions for each style. tapY is where tap marks go (under everything else).
+const LAYOUTS = {
+  staff: { line: 64, stemX: 5.8, beamY: 32.5, beamStep: 7.5, tupletY: 24, tickY: 86, tapY: 96 },
+  tab: { line: 40, stemX: 0, stemTop: 49, beamY: 77.5, beamStep: -7.5, tupletY: 92, tickY: 22, tapY: 98 },
+};
 
 /** x position of a time in beats (0-4). */
 export const xAt = (beat) => LEFT + (beat / 4) * BAR_WIDTH + 8;
 
 const isDotted = (dur) => [1.5, 0.75, 3].includes(dur);
 
-function drawRest(g, x, dur) {
+function drawRest(g, x, dur, y) {
   if (dur >= 4) {
-    g.append(svg('rect', { class: 'rest-fill', x: x - 6, y: LINE_Y, width: 12, height: 6 }));
+    g.append(svg('rect', { class: 'rest-fill', x: x - 6, y, width: 12, height: 6 }));
   } else if (dur >= 2) {
-    g.append(svg('rect', { class: 'rest-fill', x: x - 6, y: LINE_Y - 6, width: 12, height: 6 }));
+    g.append(svg('rect', { class: 'rest-fill', x: x - 6, y: y - 6, width: 12, height: 6 }));
   } else if (dur >= 1) {
-    g.append(svg('path', { class: 'rest-line', d: `M${x - 1} ${LINE_Y - 16} l5 7 l-6 7 l6 7 q-8 -3 -5 6` }));
+    g.append(svg('path', { class: 'rest-line', d: `M${x - 1} ${y - 16} l5 7 l-6 7 l6 7 q-8 -3 -5 6` }));
   } else {
     // Eighth rest: one flag; sixteenth rest: two.
     const flags = dur <= 0.25 ? 2 : 1;
-    g.append(svg('path', { class: 'rest-line', d: `M${x + 4} ${LINE_Y - 9} L${x - 1} ${LINE_Y + 9}` }));
+    g.append(svg('path', { class: 'rest-line', d: `M${x + 4} ${y - 9} L${x - 1} ${y + 9}` }));
     for (let i = 0; i < flags; i++) {
-      const y = LINE_Y - 9 + i * 7;
-      g.append(svg('circle', { class: 'rest-fill', cx: x - 3 + i * -1.5, cy: y - 1, r: 2.6 }));
-      g.append(svg('path', { class: 'rest-line', d: `M${x - 3 - i * 1.5} ${y} Q${x} ${y + 1} ${x + 4 - i * 1.5} ${y - 2}` }));
+      const fy = y - 9 + i * 7;
+      g.append(svg('circle', { class: 'rest-fill', cx: x - 3 + i * -1.5, cy: fy - 1, r: 2.6 }));
+      g.append(svg('path', { class: 'rest-line', d: `M${x - 3 - i * 1.5} ${fy} Q${x} ${fy + 1} ${x + 4 - i * 1.5} ${fy - 2}` }));
     }
   }
 }
 
-function drawNote(g, x, ev, flagged) {
+const flagCount = (dur) => (dur <= 0.25 ? 2 : 1);
+
+function drawStaffNote(g, x, ev, flagged, L) {
   const open = ev.dur >= 2;
   g.append(svg('ellipse', {
     class: open ? 'head open' : 'head',
-    cx: x, cy: LINE_Y, rx: 6.5, ry: 4.6, transform: `rotate(-20 ${x} ${LINE_Y})`,
+    cx: x, cy: L.line, rx: 6.5, ry: 4.6, transform: `rotate(-20 ${x} ${L.line})`,
   }));
-  if (ev.dur < 4) g.append(svg('line', { class: 'stem', x1: x + STEM_X, y1: LINE_Y - 2, x2: x + STEM_X, y2: BEAM_Y }));
-  if (isDotted(ev.dur)) g.append(svg('circle', { class: 'aug', cx: x + 12, cy: LINE_Y - 3, r: 1.9 }));
+  const top = L.beamY - 2.5;
+  if (ev.dur < 4) g.append(svg('line', { class: 'stem', x1: x + L.stemX, y1: L.line - 2, x2: x + L.stemX, y2: top }));
+  if (isDotted(ev.dur)) g.append(svg('circle', { class: 'aug', cx: x + 12, cy: L.line - 3, r: 1.9 }));
   if (flagged && ev.dur < 1) {
-    const flags = ev.dur <= 0.25 ? 2 : 1;
-    for (let i = 0; i < flags; i++) {
-      const sx = x + STEM_X, sy = BEAM_Y + i * 7;
-      g.append(svg('path', { class: 'flag', d: `M${sx} ${sy} q2 6 8 9 q3 3 0 9` }));
+    for (let i = 0; i < flagCount(ev.dur); i++) {
+      g.append(svg('path', { class: 'flag', d: `M${x + L.stemX} ${top + i * 7} q2 6 8 9 q3 3 0 9` }));
+    }
+  }
+}
+
+function drawTabNote(g, x, ev, flagged, L) {
+  // A gap in the string line behind the x, like a fret number in real tab.
+  g.append(svg('rect', { class: 'tab-gap', x: x - 6, y: L.line - 7, width: 12, height: 14 }));
+  g.append(svg('text', { class: 'tab-x', x, y: L.line }, 'x'));
+  const bottom = L.beamY + 2.5;
+  const stemEnd = ev.dur >= 2 ? L.stemTop + 14 : bottom;     // half note: short stem
+  if (ev.dur < 4) g.append(svg('line', { class: 'stem', x1: x, y1: L.stemTop, x2: x, y2: stemEnd }));
+  if (isDotted(ev.dur)) g.append(svg('circle', { class: 'aug', cx: x + 6, cy: stemEnd - 3, r: 1.9 }));
+  if (flagged && ev.dur < 1) {
+    for (let i = 0; i < flagCount(ev.dur); i++) {
+      g.append(svg('path', { class: 'flag', d: `M${x} ${bottom - i * 7} q2 -6 8 -9 q3 -3 0 -9` }));
     }
   }
 }
 
 // Beam all short notes in one beat group: a primary beam, plus 16th beams or stubs.
-function drawBeams(root, notes) {
-  const sx = (n) => xAt(n.start) + STEM_X;
-  root.append(svg('line', { class: 'beam', x1: sx(notes[0]) - 0.7, y1: BEAM_Y + 2.5, x2: sx(notes.at(-1)) + 0.7, y2: BEAM_Y + 2.5 }));
-  const y = BEAM_Y + 10;
+function drawBeams(root, notes, L) {
+  const sx = (n) => xAt(n.start) + L.stemX;
+  root.append(svg('line', { class: 'beam', x1: sx(notes[0]) - 0.7, y1: L.beamY, x2: sx(notes.at(-1)) + 0.7, y2: L.beamY }));
+  const y = L.beamY + L.beamStep;
   notes.forEach((n, i) => {
     if (n.dur > 0.25 + 1e-6) return;
     const next = notes[i + 1], prev = notes[i - 1];
@@ -160,36 +183,39 @@ function drawBeams(root, notes) {
   });
   if (notes[0].triplet) {
     const mid = (sx(notes[0]) + sx(notes.at(-1))) / 2;
-    root.append(svg('text', { class: 'tuplet', x: mid, y: BEAM_Y - 6 }, '3'));
+    root.append(svg('text', { class: 'tuplet', x: mid, y: L.tupletY }, '3'));
   }
 }
 
-/** Returns { el, noteEls } where noteEls[event.index] is that event's <g>. */
-export function renderBar(bar) {
-  const root = svg('svg', { class: 'notation', viewBox: `0 0 ${WIDTH} ${HEIGHT}`, role: 'img', 'aria-label': 'One bar of rhythm' },
-    svg('line', { class: 'staff', x1: 14, y1: LINE_Y, x2: WIDTH - 10, y2: LINE_Y }),
-    svg('line', { class: 'barline', x1: 14, y1: LINE_Y - 14, x2: 14, y2: LINE_Y + 14 }),
-    svg('line', { class: 'barline', x1: WIDTH - 10, y1: LINE_Y - 14, x2: WIDTH - 10, y2: LINE_Y + 14 }),
-    svg('text', { class: 'timesig', x: 30, y: LINE_Y - 3 }, '4'),
-    svg('text', { class: 'timesig', x: 30, y: LINE_Y + 15 }, '4'));
+/** Returns { el, noteEls } where noteEls[event.index] is that event's <g>. style: 'staff' | 'tab'. */
+export function renderBar(bar, style = 'staff') {
+  const L = LAYOUTS[style];
+  const y = L.line;
+  const root = svg('svg', { class: `notation ${style}`, viewBox: `0 0 ${WIDTH} ${HEIGHT}`, role: 'img', 'aria-label': 'One bar of rhythm', 'data-tap-y': L.tapY },
+    svg('line', { class: 'staff', x1: 14, y1: y, x2: WIDTH - 10, y2: y }),
+    svg('line', { class: 'barline', x1: 14, y1: y - 14, x2: 14, y2: y + 14 }),
+    svg('line', { class: 'barline', x1: WIDTH - 10, y1: y - 14, x2: WIDTH - 10, y2: y + 14 }),
+    svg('text', { class: 'timesig', x: 30, y: y - 3 }, '4'),
+    svg('text', { class: 'timesig', x: 30, y: y + 15 }, '4'));
 
-  // Faint beat ticks under the staff help you see where each beat falls.
+  // Faint beat ticks help you see where each beat falls.
   for (let b = 0; b < 4; b++) {
-    root.append(svg('line', { class: 'beat-tick', x1: xAt(b), y1: LINE_Y + 22, x2: xAt(b), y2: LINE_Y + 28 }));
+    root.append(svg('line', { class: 'beat-tick', x1: xAt(b), y1: L.tickY, x2: xAt(b), y2: L.tickY + 6 }));
   }
 
+  const drawNote = style === 'tab' ? drawTabNote : drawStaffNote;
   const noteEls = [];
   for (const events of groupByBeatGroup(bar.events).values()) {
     const beamable = events.filter((e) => !e.rest && e.dur < 1);
     const beamed = beamable.length >= 2;
     for (const ev of events) {
       const g = svg('g', {});
-      if (ev.rest) drawRest(g, xAt(ev.start), ev.dur);
-      else drawNote(g, xAt(ev.start), ev, !beamed);
+      if (ev.rest) drawRest(g, xAt(ev.start), ev.dur, y);
+      else drawNote(g, xAt(ev.start), ev, !beamed, L);
       root.append(g);
       noteEls[ev.index] = g;
     }
-    if (beamed) drawBeams(root, beamable);
+    if (beamed) drawBeams(root, beamable, L);
   }
   return { el: root, noteEls };
 }
@@ -203,12 +229,13 @@ function groupByBeatGroup(events) {
   return map;
 }
 
-/** Draw tap marks under the staff. taps: [{ beat, hit }], or [{ beat, live: true }] for an unscored mark while tapping. */
+/** Draw tap marks under the bar. taps: [{ beat, hit }], or [{ beat, live: true }] for an unscored mark while tapping. */
 export function drawTaps(svgEl, taps) {
+  const y = Number(svgEl.dataset.tapY);
   for (const t of taps) {
     if (t.beat < -0.5 || t.beat > 4.5) continue;
     const x = xAt(t.beat);
     const cls = t.live ? 'tap-live' : t.hit ? 'tap-hit' : 'tap-extra';
-    svgEl.append(svg('line', { class: cls, x1: x, y1: LINE_Y + 32, x2: x, y2: LINE_Y + 44 }));
+    svgEl.append(svg('line', { class: cls, x1: x, y1: y, x2: x, y2: y + 12 }));
   }
 }

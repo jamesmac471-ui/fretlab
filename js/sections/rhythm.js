@@ -82,13 +82,14 @@ export function render(root) {
     segmented([1, 2, 3, 4].map((l) => [l, `Level ${l}`]), settings().level, setLevel),
     h('p', { class: 'muted small', id: 'level-desc' }, LEVEL_NAMES[settings().level]),
     segmented([[1, '1 bar'], [2, '2 bars'], [4, '4 bars']], settings().bars, setBars),
+    segmented([['staff', 'Staff'], ['tab', 'Tab']], settings().view, setView),
     h('div', { class: 'row' }, h('span', { class: 'muted small' }, 'Tempo'), tempo, ui.tempoLabel),
     h('label', { class: 'row muted small' },
       h('input', {
         type: 'checkbox', checked: settings().showTaps,
         onchange: (e) => update((st) => { st.settings.rhythm.showTaps = e.target.checked; }),
       }),
-      'Show my taps on the staff as I play'),
+      'Show my taps as I play'),
     ui.notation,
     h('div', { class: 'row' },
       h('button', { class: 'btn', onclick: hearIt }, '▶ Hear it'),
@@ -138,6 +139,14 @@ function setBars(count) {
   newRhythm();
 }
 
+// Same rhythm, redrawn in the other notation style.
+function setView(view) {
+  update((st) => { st.settings.rhythm.view = view; });
+  stopAudio();
+  drawNotation();
+  ui.result.replaceChildren();
+}
+
 function newRhythm() {
   stopAudio();
   bars = Array.from({ length: settings().bars }, () => generateBar(settings().level));
@@ -150,7 +159,7 @@ function newRhythm() {
 
 function drawNotation() {
   ui.notation.replaceChildren(...bars.map((bar) => {
-    const drawn = renderBar(bar);
+    const drawn = renderBar(bar, settings().view);
     bar.noteEls = drawn.noteEls;
     bar.svg = drawn.el;
     return drawn.el;

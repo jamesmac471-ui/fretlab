@@ -278,6 +278,10 @@ input[type=search], input[type=text], input[type=url] { width: 100%; }
 .notation .hit .head.open { fill: none; stroke: var(--accent); }
 .notation .miss .head { fill: var(--bad); }
 .notation .miss .head.open { fill: none; stroke: var(--bad); }
+.notation .tab-gap { fill: var(--panel); }
+.notation .tab-x { fill: var(--cream); font: 700 15px ui-monospace, Menlo, Consolas, monospace; text-anchor: middle; dominant-baseline: central; }
+.notation .hit .tab-x { fill: var(--accent); }
+.notation .miss .tab-x { fill: var(--bad); }
 .notation .tap-hit { stroke: var(--accent); stroke-width: 2.5; }
 .notation .tap-extra { stroke: var(--bad); stroke-width: 2.5; }
 .staves { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 12px; }
