@@ -1,7 +1,7 @@
 // Service worker: makes the app work offline.
 // Network first (so updates show up straight away), falling back to the cached copy when offline.
 
-const CACHE = 'guitar-practice-v10';
+const CACHE = 'guitar-practice-v11';
 
 const APP_FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
@@ -14,7 +14,8 @@ const APP_FILES = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(APP_FILES)));
+  event.waitUntil(caches.open(CACHE).then((cache) =>
+    cache.addAll(APP_FILES.map((file) => new Request(file, { cache: 'no-cache' })))));
   self.skipWaiting();
 });
 
@@ -27,8 +28,10 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
+  // cache: 'no-cache' asks the server whether the file changed, instead of trusting the browser's
+  // own copy (GitHub Pages lets browsers keep files for 10 minutes, which hid fresh updates).
   event.respondWith(
-    fetch(request)
+    fetch(request, { cache: 'no-cache' })
       .then((response) => {
         const copy = response.clone();
         caches.open(CACHE).then((cache) => cache.put(request, copy));
