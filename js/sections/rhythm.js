@@ -312,7 +312,7 @@ function saveResult(score) {
       entry.sightBest = Math.max(entry.sightBest || 0, score);
     }
     entry.log = [...(entry.log || []),
-      { date: todayStr(), score, heard: heardThisRhythm, bars: bars.length, bpm: settings().bpm }].slice(-50);
+      { t: Date.now(), date: todayStr(), score, heard: heardThisRhythm, bars: bars.length, bpm: settings().bpm }].slice(-50);
   });
 }
 

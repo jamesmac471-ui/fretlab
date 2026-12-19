@@ -1,18 +1,19 @@
 // Cloud sync with Supabase. The app stays local-first: everything works offline,
-// and when you're signed in the whole state is copied to one private row in the cloud.
+// and when you're signed in the whole state is kept in one private row in the cloud.
 //
-// Rule: the copy with the newest change wins (compared by updatedAt).
-// The first time a device signs in and the cloud already has data, it asks which copy to keep.
+// Every sync MERGES this device's copy with the cloud copy (see merge.js), so progress made
+// on either side, signed in or not, is combined rather than one copy replacing the other.
 
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { getState, onChange, replaceFromCloud } from './store.js';
+import { mergeProgress, sameProgress } from './merge.js';
 
 const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-const PUSH_DELAY_MS = 4000;             // wait for a pause in activity before uploading
-const META_KEY = 'fretlab-sync';        // per-device info, not synced
+const PUSH_DELAY_MS = 4000;             // wait for a pause in activity before syncing
 
 let client = null;
 let pushTimer = null;
+let running = null;                     // the sync in progress, so two never overlap
 const statusListeners = new Set();
 let status = { state: 'signed-out', email: null, lastSynced: null, error: null };
 
@@ -29,9 +30,6 @@ function setStatus(patch) {
   status = { ...status, ...patch };
   for (const fn of statusListeners) fn(status);
 }
-
-const readMeta = () => JSON.parse(localStorage.getItem(META_KEY) || '{}');
-const writeMeta = (patch) => localStorage.setItem(META_KEY, JSON.stringify({ ...readMeta(), ...patch }));
 
 // The Supabase library is loaded only when needed, so the app still starts offline.
 async function getClient() {
@@ -54,8 +52,8 @@ export async function initSync() {
   } catch {
     setStatus({ state: 'offline' });
   }
-  onChange(schedulePush);
-  // Coming back to the app (e.g. after practising on another device): pull the latest.
+  onChange(scheduleSync);
+  // Coming back to the app (e.g. after practising on another device): pull in the latest.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
   window.addEventListener('online', () => syncNow());
 }
@@ -81,14 +79,13 @@ export async function signIn(email, password) {
 export async function signOut() {
   const sb = await getClient();
   await sb.auth.signOut();
-  writeMeta({ lastSynced: null });
   setStatus({ state: 'signed-out', email: null, lastSynced: null });
 }
 
-function schedulePush() {
+function scheduleSync() {
   if (status.state !== 'signed-in') return;
   clearTimeout(pushTimer);
-  pushTimer = setTimeout(() => push().catch(() => setStatus({ error: 'Offline: will sync later' })), PUSH_DELAY_MS);
+  pushTimer = setTimeout(syncNow, PUSH_DELAY_MS);
 }
 
 async function userId() {
@@ -97,29 +94,14 @@ async function userId() {
   return data.user?.id ?? null;
 }
 
-async function push() {
-  const sb = await getClient();
-  const id = await userId();
-  if (!id) return;
-  const local = getState();
-  const { error } = await sb.from('progress').upsert({
-    user_id: id,
-    data: local,
-    updated_at: new Date(local.updatedAt || Date.now()).toISOString(),
-  });
-  if (error) throw error;
-  markSynced();
+/** Merge this device's progress with the cloud's, save the result in both places. */
+export function syncNow() {
+  if (!isConfigured() || status.state !== 'signed-in') return Promise.resolve();
+  running ??= doSync().finally(() => { running = null; });
+  return running;
 }
 
-function markSynced() {
-  const lastSynced = Date.now();
-  writeMeta({ lastSynced });
-  setStatus({ lastSynced, error: null });
-}
-
-/** Compare local and cloud copies and move the newer one across. */
-export async function syncNow() {
-  if (!isConfigured() || status.state !== 'signed-in') return;
+async function doSync() {
   try {
     const sb = await getClient();
     const id = await userId();
@@ -128,27 +110,24 @@ export async function syncNow() {
     if (error) throw error;
 
     const local = getState();
-    if (!row) return await push();                       // first device: upload
+    const merged = row ? mergeProgress(local, row.data) : local;
 
-    const remote = row.data;
-    const firstSyncHere = !readMeta().lastSynced;
-    if (firstSyncHere && (local.updatedAt || 0) > (remote.updatedAt || 0)) {
-      // This device has newer changes, but it has never synced: don't silently overwrite the cloud.
-      const keepDevice = confirm('Your cloud account already has progress from another device.\n\nOK = keep THIS device\'s progress (replaces the cloud copy)\nCancel = use the cloud copy here');
-      if (keepDevice) return await push();
-      return takeRemote(remote);
+    if (!row || !sameProgress(merged, row.data)) {
+      const { error: saveError } = await sb.from('progress').upsert({
+        user_id: id,
+        data: merged,
+        updated_at: new Date().toISOString(),
+      });
+      if (saveError) throw saveError;
     }
-    if ((remote.updatedAt || 0) > (local.updatedAt || 0)) return takeRemote(remote);
-    if ((local.updatedAt || 0) > (remote.updatedAt || 0)) return await push();
-    markSynced();                                         // already identical
+    setStatus({ lastSynced: Date.now(), error: null });
+
+    // The cloud had progress this device didn't: save it here and redraw the page with it.
+    if (!sameProgress(merged, local)) {
+      replaceFromCloud(merged);
+      location.reload();
+    }
   } catch (err) {
     setStatus({ error: navigator.onLine ? err.message : 'Offline: will sync later' });
   }
-}
-
-// Use the cloud copy, then reload so every page shows it.
-function takeRemote(remote) {
-  replaceFromCloud(remote);
-  markSynced();
-  location.reload();
 }

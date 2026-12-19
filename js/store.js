@@ -7,6 +7,7 @@ const MAX_PRACTICE_DAYS = 400;
 function defaults() {
   return {
     songs: [],
+    deletedSongs: [],                            // ids, so a sync merge doesn't bring deleted songs back
     licks: {},                                   // lickId -> { status, bestTempo, lastPracticed }
     srs: { fretboard: {}, scales: {}, theory: {}, keys: {}, ear: {} },
     rhythm: { levels: {}, calibrationMs: 0 },    // level -> { best, attempts, recent: [] }

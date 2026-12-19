@@ -98,26 +98,37 @@ function songCard(song) {
 }
 
 function practicedToday(id) {
-  update((st) => { st.songs.find((s) => s.id === id).lastPracticed = todayStr(); });
+  update((st) => {
+    const song = st.songs.find((s) => s.id === id);
+    song.lastPracticed = todayStr();
+    song.updatedAt = Date.now();
+  });
   renderList();
 }
 
+// Deleted ids are remembered so cloud sync doesn't bring the song back from another device's copy.
 function remove(id) {
   const index = songs().findIndex((s) => s.id === id);
   const [removed] = songs().slice(index, index + 1);
-  update((st) => st.songs.splice(index, 1));
+  update((st) => {
+    st.songs.splice(index, 1);
+    st.deletedSongs.push(id);
+  });
   renderList();
   toast(`Deleted "${removed.title}"`, {
     actionLabel: 'Undo',
     onAction: () => {
-      update((st) => st.songs.splice(index, 0, removed));
+      update((st) => {
+        st.songs.splice(index, 0, { ...removed, updatedAt: Date.now() });
+        st.deletedSongs = st.deletedSongs.filter((d) => d !== id);
+      });
       renderList();
     },
   });
 }
 
 function addSuggestion(suggestion) {
-  update((st) => st.songs.push({ id: uid(), status: 'want', capo: 0, tuning: 'Standard', key: '', notes: '', tabUrl: '', ...suggestion }));
+  update((st) => st.songs.push({ id: uid(), status: 'want', capo: 0, tuning: 'Standard', key: '', notes: '', tabUrl: '', ...suggestion, updatedAt: Date.now() }));
   toast(`Added "${suggestion.title}"`);
   renderList();
 }
@@ -184,6 +195,7 @@ function openEditor(song) {
 }
 
 function save(draft, isEdit) {
+  draft.updatedAt = Date.now();
   update((st) => {
     if (isEdit) {
       const i = st.songs.findIndex((s) => s.id === draft.id);

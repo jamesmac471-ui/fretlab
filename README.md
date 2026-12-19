@@ -48,6 +48,6 @@ Then open http://127.0.0.1:8765. (It needs a server; opening index.html directly
 ## Cloud sync (Supabase)
 
 - `js/config.js` holds the project URL and the publishable key (safe to be public).
-- `js/sync.js` keeps the whole app state in one row per user; the newest copy wins.
+- `js/sync.js` keeps the whole app state in one row per user. Every sync merges this device's copy with the cloud's (`js/merge.js`), so nothing is overwritten.
 - `supabase/schema.sql` creates the table and the "only your own row" rules. Run it once in the SQL Editor.
 - Sign in from the Sync card on Today. Without signing in, everything still works on that device only.
