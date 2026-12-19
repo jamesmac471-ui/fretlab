@@ -98,14 +98,15 @@ export const onsets = (bar) => bar.events.filter((e) => !e.rest).map((e) => e.st
 //          beams at the bottom; half notes get a short stem and whole notes none.
 
 const WIDTH = 360;
-const HEIGHT = 120;
 const LEFT = 48;
 const BAR_WIDTH = 286;
+const TAP_LENGTH = 12;
 
 // Vertical positions for each style. tapY is where tap marks go (under everything else).
+// top is the highest point anything reaches; the drawing is cropped from there to the bottom of the tap marks.
 const LAYOUTS = {
-  staff: { line: 64, stemX: 5.8, beamY: 32.5, beamStep: 7.5, tupletY: 24, tickY: 86, tapY: 96 },
-  tab: { line: 40, stemX: 0, stemTop: 49, beamY: 77.5, beamStep: -7.5, tupletY: 92, tickY: 22, tapY: 98 },
+  staff: { top: 12, line: 64, stemX: 5.8, beamY: 32.5, beamStep: 7.5, tupletY: 24, tickY: 86, tapY: 96 },
+  tab: { top: 18, line: 40, stemX: 0, stemTop: 49, beamY: 77.5, beamStep: -7.5, tupletY: 92, tickY: 22, tapY: 98 },
 };
 
 /** x position of a time in beats (0-4). */
@@ -191,7 +192,7 @@ function drawBeams(root, notes, L) {
 export function renderBar(bar, style = 'staff') {
   const L = LAYOUTS[style];
   const y = L.line;
-  const root = svg('svg', { class: `notation ${style}`, viewBox: `0 0 ${WIDTH} ${HEIGHT}`, role: 'img', 'aria-label': 'One bar of rhythm', 'data-tap-y': L.tapY },
+  const root = svg('svg', { class: `notation ${style}`, viewBox: `0 ${L.top} ${WIDTH} ${L.tapY + TAP_LENGTH + 2 - L.top}`, role: 'img', 'aria-label': 'One bar of rhythm', 'data-tap-y': L.tapY },
     svg('line', { class: 'staff', x1: 14, y1: y, x2: WIDTH - 10, y2: y }),
     svg('line', { class: 'barline', x1: 14, y1: y - 14, x2: 14, y2: y + 14 }),
     svg('line', { class: 'barline', x1: WIDTH - 10, y1: y - 14, x2: WIDTH - 10, y2: y + 14 }),
@@ -236,6 +237,6 @@ export function drawTaps(svgEl, taps) {
     if (t.beat < -0.5 || t.beat > 4.5) continue;
     const x = xAt(t.beat);
     const cls = t.live ? 'tap-live' : t.hit ? 'tap-hit' : 'tap-extra';
-    svgEl.append(svg('line', { class: cls, x1: x, y1: y, x2: x, y2: y + 12 }));
+    svgEl.append(svg('line', { class: cls, x1: x, y1: y, x2: x, y2: y + TAP_LENGTH }));
   }
 }
