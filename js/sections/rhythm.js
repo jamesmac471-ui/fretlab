@@ -4,6 +4,7 @@ import { h, segmented, clamp } from '../ui.js';
 import { getCtx, createBus, click, wood, atAudioTime } from '../audio.js';
 import { generateBar, renderBar, onsets, drawTaps, LEVEL_NAMES } from '../notation.js';
 import { getState, update, markPracticed, todayStr } from '../store.js';
+import { openNotationGuide } from '../notation-guide.js';
 
 const LEVEL_UP_SCORE = 90;
 const CALIBRATION_BPM = 90;
@@ -82,7 +83,9 @@ export function render(root) {
     segmented([1, 2, 3, 4].map((l) => [l, `Level ${l}`]), settings().level, setLevel),
     h('p', { class: 'muted small', id: 'level-desc' }, LEVEL_NAMES[settings().level]),
     segmented([[1, '1 bar'], [2, '2 bars'], [4, '4 bars']], settings().bars, setBars),
-    segmented([['staff', 'Staff'], ['tab', 'Tab']], settings().view, setView),
+    h('div', { class: 'row' },
+      segmented([['staff', 'Staff'], ['tab', 'Tab']], settings().view, setView),
+      h('button', { class: 'why-btn', type: 'button', onclick: openNotationGuide }, '? How to read it')),
     h('div', { class: 'row' }, h('span', { class: 'muted small' }, 'Tempo'), tempo, ui.tempoLabel),
     h('label', { class: 'row muted small' },
       h('input', {
