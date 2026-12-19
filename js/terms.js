@@ -4,6 +4,7 @@
 
 import { h } from './ui.js';
 import { GLOSSARY, GLOSSARY_BY_ID } from './data/glossary.js';
+import { THEORY, leadsTo } from './data/theory-path.js';
 
 // Text inside these gets linked. Answer buttons, links and inputs are never touched.
 const LINKABLE = '.explain, .feedback, .tap-caption, .why-section p, .prompt, .term-body, [data-terms]';
@@ -53,29 +54,66 @@ export function linkTerms(container) {
 
 const termButton = (label, id) => h('button', { type: 'button', class: 'term', 'data-term': id }, label);
 
-/** Open the definition popup for one entry. Related terms open in the same popup. */
+const chips = (label, ids, onPick) => (ids.length
+  ? h('div', { class: 'term-links' },
+      h('span', { class: 'term-links-label' }, label),
+      ids.map((id) => h('button', { class: 'chip', onclick: () => onPick(id) }, GLOSSARY_BY_ID[id].term)))
+  : null);
+
+/**
+ * The explanation of one entry: why it matters, what it is, and the waterfall links
+ * (Built from = one level down, Leads to = one level up). onPick(id) is called when a link is tapped.
+ * Used by the popup and the Dictionary page.
+ */
+export function entryDetails(id, onPick) {
+  const g = GLOSSARY_BY_ID[id];
+  const theory = THEORY[id];
+  const valid = (ids) => (ids || []).filter((x) => GLOSSARY_BY_ID[x]);
+  const body = h('p', { class: 'term-body', 'data-self': id }, g.body);
+  linkTerms(body);
+  return [
+    theory ? h('div', { class: 'term-why' }, h('span', { class: 'term-links-label' }, 'Why it matters'), h('p', {}, theory.why)) : null,
+    body,
+    theory ? chips('Built from ↓', valid(theory.builds), onPick) : null,
+    theory ? chips('Leads to ↑', valid(leadsTo(id)), onPick) : null,
+    theory ? null : chips('Related', valid(g.see), onPick),
+  ];
+}
+
+/** Open the definition popup. Links inside it move within the same popup, with a Back button. */
 export function openTerm(id) {
   const dialog = h('dialog', { class: 'why term-dialog' });
+  const history = [];
+
   const show = (entryId) => {
     const g = GLOSSARY_BY_ID[entryId];
     if (!g) return;
-    const body = h('p', { class: 'term-body', 'data-self': entryId }, g.body);
+    history.push(entryId);
+    const back = history.length > 1
+      ? h('button', { class: 'link', style: { padding: 0 }, onclick: () => { history.pop(); show(history.pop()); } },
+          `‹ ${GLOSSARY_BY_ID[history.at(-2)].term}`)
+      : null;
     dialog.replaceChildren(h('div', { class: 'why-inner' },
-      h('h2', { style: { marginTop: 0 } }, g.term),
+      back,
+      h('h2', { style: { marginTop: back ? '4px' : 0 } }, g.term),
       h('p', {}, h('strong', {}, g.short)),
-      body,
-      g.see?.length ? h('div', { class: 'row', style: { marginTop: '10px' } },
-        h('span', { class: 'muted small' }, 'Related:'),
-        g.see.filter((s) => GLOSSARY_BY_ID[s]).map((s) =>
-          h('button', { class: 'chip', onclick: () => show(s) }, GLOSSARY_BY_ID[s].term))) : null,
+      entryDetails(entryId, show),
       h('div', { class: 'row', style: { marginTop: '14px' } },
         h('button', { class: 'btn primary', onclick: () => dialog.close() }, 'Got it'),
         h('a', { class: 'btn', href: `#/glossary?term=${entryId}`, onclick: () => dialog.close() }, '📚 Dictionary'))));
-    linkTerms(body);
+    dialog.scrollTop = 0;
   };
+
   show(id);
+  // Underlined words inside the popup move within it too, instead of stacking another popup.
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog) return dialog.close();
+    const term = e.target.closest('.term');
+    if (!term) return;
+    e.stopPropagation();          // keep the page-wide handler from opening a second popup
+    show(term.dataset.term);
+  });
   dialog.addEventListener('close', () => dialog.remove());
-  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
   document.body.append(dialog);
   dialog.showModal();
 }

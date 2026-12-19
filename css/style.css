@@ -68,6 +68,11 @@ summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: c
 }
 .term:active { color: var(--accent); }
 .term-body { line-height: 1.5; }
+.term-why { margin: 4px 0 10px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--panel-2); border-radius: 6px; }
+.term-why p { margin: 2px 0 0; }
+.term-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.term-links-label { width: 100%; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); }
+.path-step { margin: 18px 0 4px; color: var(--muted); }
 .glossary-entry { margin: 8px 0; }
 .glossary-entry summary { align-items: flex-start; padding: 2px 0; }
 

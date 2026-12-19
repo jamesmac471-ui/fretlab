@@ -40,6 +40,7 @@ Then open http://127.0.0.1:8765. (It needs a server; opening index.html directly
 ## Adding content
 
 - **Dictionary word:** append to `js/data/glossary.js`. It shows on the Dictionary page and is auto-underlined (tap to define) wherever it appears in explanations, prompts and feedback (`js/terms.js`).
+- **Theory waterfall:** music theory terms also get a "why it matters" line and "built from" links in `js/data/theory-path.js`, which sets their order on the Dictionary page. "Leads to" links are worked out from those.
 - **"Why?" card:** add an entry to `js/data/explain.js`, then use `whyButton('your-id')` anywhere.
 - **Theory question:** append to `js/data/theory.js`. The first choice is the correct one; the app shuffles.
 - **Lick:** append to `js/data/licks.js` using `n(string, fret, beats, { bend, h, vib, release })`.

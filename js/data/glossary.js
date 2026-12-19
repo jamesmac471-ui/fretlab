@@ -71,12 +71,6 @@ export const GLOSSARY = [
     see: ['sharp', 'flat'],
   },
   {
-    id: 'accidental', term: 'Accidental', cat: 'notes', also: ['accidentals'],
-    short: 'A sharp, flat or natural sign on a note.',
-    body: 'Accidentals change a note away from what the key signature says, or mark the sharps and flats in a key.',
-    see: ['sharp', 'flat', 'key-signature'],
-  },
-  {
     id: 'root', term: 'Root', cat: 'notes', link: false,
     short: 'The home note of a chord or scale: the one it is named after.',
     body: 'The root of an A7 chord is A; the root of A minor pentatonic is A. Ending a phrase on the root sounds finished and settled.',
@@ -99,6 +93,12 @@ export const GLOSSARY = [
     short: 'Three semitones above the root. Makes a chord sound minor (darker).',
     body: 'A minor 3rd is 3 frets above the root. In A it is C. It is in the minor pentatonic, which is why that scale sounds bluesy over major chords: the ♭3 rubs against the chord\'s major 3rd.',
     see: ['major-third', 'minor-chord', 'blue-note'],
+  },
+  {
+    id: 'major-minor', term: 'Major and minor', cat: 'notes', also: ['major or minor', 'major vs minor', 'major/minor'],
+    short: 'The two basic moods of music. One note decides which: the 3rd.',
+    body: 'A major 3rd (4 frets above the root) sounds bright; a minor 3rd (3 frets) sounds dark. That one-fret difference is the whole difference between A and Am, and between the major scale and the natural minor scale. The root and 5th stay the same.',
+    see: ['major-third', 'minor-third', 'major-chord', 'minor-chord'],
   },
   {
     id: 'perfect-fifth', term: 'Perfect 5th', cat: 'notes', also: ['perfect fifth', 'the 5th', 'fifth'],
@@ -472,25 +472,19 @@ export const GLOSSARY = [
     id: 'hammer-on', term: 'Hammer-on', cat: 'technique', also: ['hammer-ons', 'hammer on'],
     short: 'Sounding a note by slamming a finger onto the fret, without picking.',
     body: 'Pick a note, then hammer a higher fret on the same string. Smooth and fast. Written "h" in tab.',
-    see: ['pull-off', 'legato'],
+    see: ['pull-off'],
   },
   {
     id: 'pull-off', term: 'Pull-off', cat: 'technique', also: ['pull-offs', 'pull off'],
     short: 'Plucking the string with your fretting finger as you lift it, to sound a lower note.',
     body: 'Flick the finger slightly downward as it leaves the string. The reverse of a hammer-on. Written "p" in tab.',
-    see: ['hammer-on', 'legato'],
+    see: ['hammer-on'],
   },
   {
     id: 'slide', term: 'Slide', cat: 'technique', also: ['slides', 'sliding'],
     short: 'Moving to another fret while keeping pressure so the note glides.',
     body: 'Written "/" (up) or "\\" (down) in tab. Great for moving between boxes.',
-    see: ['legato'],
-  },
-  {
-    id: 'legato', term: 'Legato', cat: 'technique',
-    short: 'Smooth, connected notes, usually with few picked notes.',
-    body: 'Hammer-ons, pull-offs and slides are legato techniques.',
-    see: ['hammer-on', 'pull-off', 'slide'],
+    see: ['hammer-on', 'pull-off'],
   },
   {
     id: 'lick', term: 'Lick', cat: 'technique', also: ['licks'],
@@ -527,23 +521,13 @@ export const GLOSSARY = [
     id: 'open-string', term: 'Open string', cat: 'guitar', also: ['open strings'],
     short: 'A string played without fretting: fret 0.',
     body: 'Standard tuning, low to high: E A D G B E. Mnemonic: Eddie Ate Dynamite, Good Bye Eddie.',
-    see: ['standard-tuning', 'nut'],
+    see: ['standard-tuning'],
   },
   {
     id: 'standard-tuning', term: 'Standard tuning', cat: 'guitar',
     short: 'E A D G B E, low (thickest) to high.',
     body: 'Neighbouring strings are a 4th apart (5 frets), except G to B, which is a major 3rd (4 frets). That one odd pair is why shapes shift by a fret when they cross the B string.',
-    see: ['open-string'],
-  },
-  {
-    id: 'nut', term: 'Nut', cat: 'guitar',
-    short: 'The slotted bar at the top of the neck where the strings start.',
-    body: 'On the fretboard diagrams it is the thick line before fret 1.',
-  },
-  {
-    id: 'inlay', term: 'Fret markers', cat: 'guitar', also: ['inlays', 'inlay', 'fret marker'],
-    short: 'The dots on frets 3, 5, 7, 9, 12 (double), 15, 17.',
-    body: 'Use them as landmarks: A minor pentatonic box 1 starts at the 5th-fret dot.',
+    
   },
   {
     id: 'tab', term: 'Tab', cat: 'guitar', also: ['tablature'],
