@@ -10,6 +10,8 @@ let silentHintShown = false;
 
 export function getCtx() {
   if (!ctx) {
+    // 'playback' = behave like a music app: keep sounding when the iPhone is on silent (Safari 17+).
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     master = ctx.createGain();
     master.gain.value = 0.9;
@@ -35,7 +37,7 @@ const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) ||
 
 /** On iPhone the ring/silent switch mutes web audio. Remind once per visit. */
 export function silentSwitchHint() {
-  if (silentHintShown || !isIOS()) return;
+  if (silentHintShown || !isIOS() || navigator.audioSession) return;   // audioSession already handles silent mode
   silentHintShown = true;
   toast('No sound? Flip the ring/silent switch off and turn the volume up.', { ms: 6000 });
 }
