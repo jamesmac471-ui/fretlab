@@ -161,8 +161,8 @@ function newRhythm() {
 }
 
 function drawNotation() {
-  ui.notation.replaceChildren(...bars.map((bar) => {
-    const drawn = renderBar(bar, settings().view);
+  ui.notation.replaceChildren(...bars.map((bar, i) => {
+    const drawn = renderBar(bar, settings().view, { first: i === 0 });
     bar.noteEls = drawn.noteEls;
     bar.svg = drawn.el;
     return drawn.el;

@@ -1,7 +1,7 @@
 // Rhythm notation: generate one bar of 4/4 from a pattern pool, and draw it as SVG,
 // either on a one-line rhythm staff or as tab with rhythm stems underneath.
 
-import { svg } from './ui.js';
+import { svg, clamp } from './ui.js';
 
 // ---------- Patterns ----------
 // A pattern fills 1, 2 or 4 beats. Each event: [duration in beats, isRest, isTriplet].
@@ -98,9 +98,13 @@ export const onsets = (bar) => bar.events.filter((e) => !e.rest).map((e) => e.st
 //          beams at the bottom; half notes get a short stem and whole notes none.
 
 const WIDTH = 360;
-const LEFT = 48;
-const BAR_WIDTH = 286;
 const TAP_LENGTH = 12;
+
+// Horizontal frame. Bars sit edge to edge like real notation: only the first bar has the
+// time signature and an opening barline; every bar ends with the barline it shares with the next.
+// start = x of beat 0, end = x of beat 4 (just before the closing barline).
+const FIRST_BAR = { start: 52, end: WIDTH - 8 };
+const NEXT_BAR = { start: 16, end: WIDTH - 8 };
 
 // Vertical positions for each style. tapY is where tap marks go (under everything else).
 // top is the highest point anything reaches; the drawing is cropped from there to the bottom of the tap marks.
@@ -109,8 +113,8 @@ const LAYOUTS = {
   tab: { top: 18, line: 40, stemX: 0, stemTop: 49, beamY: 77.5, beamStep: -7.5, tupletY: 92, tickY: 22, tapY: 98 },
 };
 
-/** x position of a time in beats (0-4). */
-export const xAt = (beat) => LEFT + (beat / 4) * BAR_WIDTH + 8;
+/** x position of a time in beats (0-4) within a bar's frame. */
+const xAt = (beat, F) => F.start + (beat / 4) * (F.end - F.start);
 
 const isDotted = (dur) => [1.5, 0.75, 3].includes(dur);
 
@@ -167,8 +171,8 @@ function drawTabNote(g, x, ev, flagged, L) {
 }
 
 // Beam all short notes in one beat group: a primary beam, plus 16th beams or stubs.
-function drawBeams(root, notes, L) {
-  const sx = (n) => xAt(n.start) + L.stemX;
+function drawBeams(root, notes, L, F) {
+  const sx = (n) => xAt(n.start, F) + L.stemX;
   root.append(svg('line', { class: 'beam', x1: sx(notes[0]) - 0.7, y1: L.beamY, x2: sx(notes.at(-1)) + 0.7, y2: L.beamY }));
   const y = L.beamY + L.beamStep;
   notes.forEach((n, i) => {
@@ -188,20 +192,31 @@ function drawBeams(root, notes, L) {
   }
 }
 
-/** Returns { el, noteEls } where noteEls[event.index] is that event's <g>. style: 'staff' | 'tab'. */
-export function renderBar(bar, style = 'staff') {
+/**
+ * Returns { el, noteEls } where noteEls[event.index] is that event's <g>. style: 'staff' | 'tab'.
+ * first: true for the opening bar (time signature + opening barline); later bars join onto the previous one.
+ */
+export function renderBar(bar, style = 'staff', { first = true } = {}) {
   const L = LAYOUTS[style];
+  const F = first ? FIRST_BAR : NEXT_BAR;
   const y = L.line;
-  const root = svg('svg', { class: `notation ${style}`, viewBox: `0 ${L.top} ${WIDTH} ${L.tapY + TAP_LENGTH + 2 - L.top}`, role: 'img', 'aria-label': 'One bar of rhythm', 'data-tap-y': L.tapY },
-    svg('line', { class: 'staff', x1: 14, y1: y, x2: WIDTH - 10, y2: y }),
-    svg('line', { class: 'barline', x1: 14, y1: y - 14, x2: 14, y2: y + 14 }),
-    svg('line', { class: 'barline', x1: WIDTH - 10, y1: y - 14, x2: WIDTH - 10, y2: y + 14 }),
-    svg('text', { class: 'timesig', x: 30, y: y - 3 }, '4'),
-    svg('text', { class: 'timesig', x: 30, y: y + 15 }, '4'));
+  const close = WIDTH - 1;      // closing barline, right at the edge so the next bar continues from it
+  const root = svg('svg', {
+    class: `notation ${style}`, viewBox: `0 ${L.top} ${WIDTH} ${L.tapY + TAP_LENGTH + 2 - L.top}`,
+    role: 'img', 'aria-label': 'One bar of rhythm', 'data-tap-y': L.tapY, 'data-first': first ? '1' : '',
+  },
+    svg('line', { class: 'staff', x1: first ? 4 : 0, y1: y, x2: WIDTH, y2: y }),
+    svg('line', { class: 'barline', x1: close, y1: y - 14, x2: close, y2: y + 14 }));
+  if (first) {
+    root.append(
+      svg('line', { class: 'barline', x1: 4, y1: y - 14, x2: 4, y2: y + 14 }),
+      svg('text', { class: 'timesig', x: 22, y: y - 3 }, '4'),
+      svg('text', { class: 'timesig', x: 22, y: y + 15 }, '4'));
+  }
 
   // Faint beat ticks help you see where each beat falls.
   for (let b = 0; b < 4; b++) {
-    root.append(svg('line', { class: 'beat-tick', x1: xAt(b), y1: L.tickY, x2: xAt(b), y2: L.tickY + 6 }));
+    root.append(svg('line', { class: 'beat-tick', x1: xAt(b, F), y1: L.tickY, x2: xAt(b, F), y2: L.tickY + 6 }));
   }
 
   const drawNote = style === 'tab' ? drawTabNote : drawStaffNote;
@@ -211,12 +226,12 @@ export function renderBar(bar, style = 'staff') {
     const beamed = beamable.length >= 2;
     for (const ev of events) {
       const g = svg('g', {});
-      if (ev.rest) drawRest(g, xAt(ev.start), ev.dur, y);
-      else drawNote(g, xAt(ev.start), ev, !beamed, L);
+      if (ev.rest) drawRest(g, xAt(ev.start, F), ev.dur, y);
+      else drawNote(g, xAt(ev.start, F), ev, !beamed, L);
       root.append(g);
       noteEls[ev.index] = g;
     }
-    if (beamed) drawBeams(root, beamable, L);
+    if (beamed) drawBeams(root, beamable, L, F);
   }
   return { el: root, noteEls };
 }
@@ -233,9 +248,10 @@ function groupByBeatGroup(events) {
 /** Draw tap marks under the bar. taps: [{ beat, hit }], or [{ beat, live: true }] for an unscored mark while tapping. */
 export function drawTaps(svgEl, taps) {
   const y = Number(svgEl.dataset.tapY);
+  const F = svgEl.dataset.first ? FIRST_BAR : NEXT_BAR;
   for (const t of taps) {
     if (t.beat < -0.5 || t.beat > 4.5) continue;
-    const x = xAt(t.beat);
+    const x = clamp(xAt(t.beat, F), 2, WIDTH - 2);     // a tap a little early or late stays visible
     const cls = t.live ? 'tap-live' : t.hit ? 'tap-hit' : 'tap-extra';
     svgEl.append(svg('line', { class: cls, x1: x, y1: y, x2: x, y2: y + TAP_LENGTH }));
   }
