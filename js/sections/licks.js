@@ -311,7 +311,7 @@ function drawJam() {
       h('h3', {}, 'Circle of fifths'),
       circle.el,
       h('div', { class: 'row' },
-        h('span', { class: 'muted small' }, `I, IV and V of ${pretty(key)} sit side by side. The chord playing now lights up.`),
+        h('span', { class: 'muted small' }, `The six chords of ${pretty(key)}: I, IV and V side by side, their minors ii, iii and vi right underneath. The chord playing now lights up.`),
         whyButton('circle'))));
   showChord(0);
 }

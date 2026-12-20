@@ -345,6 +345,7 @@ input[type=search], input[type=text], input[type=url] { width: 100%; }
 .circle .wedge { fill: var(--panel-2); stroke: var(--bg); stroke-width: 2; transition: fill .15s; }
 .circle .wedge.inner { fill: var(--panel); }
 .circle .wedge.in-key { fill: #5a3d2c; }
+.circle .wedge.inner.in-key { fill: #4a3224; }
 .circle .wedge.home { fill: #7a5236; }
 .circle .wedge.now { fill: var(--accent); }
 .circle text { pointer-events: none; text-anchor: middle; dominant-baseline: middle; }

@@ -1,5 +1,6 @@
 // Circle of fifths wheel (majors outside, relative minors inside).
-// Optionally highlights a key with its IV and V neighbours, and a "now playing" chord.
+// Optionally highlights a key's six chords: I, IV and V on the outer ring, and their
+// relative minors vi, ii and iii right underneath on the inner ring. Plus a "now playing" chord.
 
 import { svg } from './ui.js';
 import { CIRCLE_MAJORS, CIRCLE_MINORS, pc, pretty } from './music.js';
@@ -22,34 +23,38 @@ function wedgePath(r1, r2, deg) {
 }
 
 /**
- * key: a major key name to highlight (with IV and V), or null.
+ * key: a major key name to highlight (its six chords), or null.
  * Returns { el, setCurrent(pitchClass | null) } to light up the chord being played.
  */
 export function circleOfFifths({ key = null } = {}) {
   const el = svg('svg', { viewBox: '-160 -160 320 320', class: 'circle', role: 'img', 'aria-label': 'Circle of fifths' });
   const keyIndex = key ? CIRCLE_MAJORS.findIndex((k) => pc(k) === pc(key)) : -1;
+  // Numbers by wedge position: [outer ring (major), inner ring (relative minor)].
   const roles = keyIndex < 0 ? {} : {
-    [keyIndex]: 'I',
-    [(keyIndex + 11) % 12]: 'IV',
-    [(keyIndex + 1) % 12]: 'V',
+    [(keyIndex + 11) % 12]: ['IV', 'ii'],
+    [keyIndex]: ['I', 'vi'],
+    [(keyIndex + 1) % 12]: ['V', 'iii'],
   };
   const wedges = [];
 
   CIRCLE_MAJORS.forEach((major, i) => {
     const deg = i * 30;
-    const role = roles[i];
-    const wedge = svg('path', { class: `wedge${role ? ' in-key' : ''}${role === 'I' ? ' home' : ''}`, d: wedgePath(R_MID, R_OUTER, deg) });
+    const [outerRole, innerRole] = roles[i] ?? [];
+    const wedge = svg('path', { class: `wedge${outerRole ? ' in-key' : ''}${outerRole === 'I' ? ' home' : ''}`, d: wedgePath(R_MID, R_OUTER, deg) });
     wedges.push(wedge);
     const [mx, my] = polar(120, deg);
-    const [nx, ny] = polar(78, deg);
+    const [nx, ny] = polar(innerRole ? 83 : 78, deg);
     el.append(
       wedge,
-      svg('path', { class: 'wedge inner', d: wedgePath(R_INNER, R_MID, deg) }),
+      svg('path', { class: `wedge inner${innerRole ? ' in-key' : ''}`, d: wedgePath(R_INNER, R_MID, deg) }),
       svg('text', { class: 'major', x: mx, y: my }, pretty(major)),
       svg('text', { class: 'minor', x: nx, y: ny }, `${pretty(CIRCLE_MINORS[i])}m`));
-    if (role) {
+    if (outerRole) {
       const [rx, ry] = polar(141, deg);
-      el.append(svg('text', { class: 'roman', x: rx, y: ry }, role));
+      const [ix, iy] = polar(66, deg);
+      el.append(
+        svg('text', { class: 'roman', x: rx, y: ry }, outerRole),
+        svg('text', { class: 'roman', x: ix, y: iy }, innerRole));
     }
   });
 

@@ -1,7 +1,7 @@
 // Service worker: makes the app work offline.
 // Network first (so updates show up straight away), falling back to the cached copy when offline.
 
-const CACHE = 'guitar-practice-v13';
+const CACHE = 'guitar-practice-v14';
 
 const APP_FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
